@@ -2,6 +2,7 @@
 
 ## START HERE
 Read in this order: this file → `CLAUDE.md` → `docs/rules-check.md` → `docs/ideas.md` → `chat.md`.
+2026-12-01 (build 25): log lines for a player with no name read right ("You play", "Your Long Neck", not "You plays", "You’s"): `youText()` in engine.js. Log lines that name a seat go through `log()`; keep it that way.
 Last updated: 2026-11-28 (fit pass round 3, live 9ad0a9b: every held card's name readable in its visible strip, laptop big hand in two rows; all suites green incl. leaf-ui 3/3). Round 2 (live a867d05): crowded phone at 393 now meets 10 px hand names / 12 px opponent numbers, 320x568 opponents no longer scroll; `tests/fit-ui.mjs` 15/15 with raised phone targets; leaf-ui still 1 fail, same on main). Round 1 live 15841c1. Before: 2026-11-26 (laptop table redesign, see Decisions; all suites green: engine 35, fx 10, edge 4, fluid 11, climate 32, flight 36, tutorial 9, online 8, layout 13, fluid-ui 2, leaf-ui 3, tutorial-ui 18). Older: 2026-10-28 (wave 3: leaf-trait order chosen by the owner, Videos tab in the Rules sheet). Kit sweep 2 (10-28): `_coach` 1.2.0 + `_pwa` 1.4.0 byte copies, offer `place:'auto', avoid:['[data-go="start"]']` (the `--coach-offer-bottom` override is gone; offer measured clear of the tab bar and Start at 393x659, 320x568, 659x393), pwa data-version 14, Settings 320px no sideways scroll, no `<select>`. `tests/leaf-ui.mjs` leaf-order check fails on main too ("Other order" button at y 624-684 of 659, under the fold): not fixed in the sweep.
 
 ## Goal right now

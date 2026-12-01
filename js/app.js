@@ -1359,7 +1359,7 @@
       let k = v.log.length - 1;
       while (k >= 0 && v.log[k].r + '|' + v.log[k].t !== ui.logKey) k--;
       const myName = v.players[ME].name + '’s ';
-      if (k >= 0) v.log.slice(k + 1).filter(l => l.k === 'atk' && l.p !== ME && l.t.indexOf(' attacks ' + myName) > 0)
+      if (k >= 0) v.log.slice(k + 1).filter(l => l.k === 'atk' && l.p !== ME && (l.t.indexOf(' attacks ' + myName) > 0 || (myName === 'You’s ' && l.t.indexOf(' attacks your ') > 0)))
         .forEach(l => toast(l.t.replace(' attacks ' + myName, ' attacks your ')));
     }
     ui.logOf = table; ui.logKey = lastKey;

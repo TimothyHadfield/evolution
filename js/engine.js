@@ -68,7 +68,11 @@
     }
     return null;
   }
-  function log(s, p, text, kind) { s.log.push({ r: s.round, p, t: text, k: kind || '' }); if (s.log.length > 300) s.log.splice(0, s.log.length - 300); }
+  // a player with no name set is called "You": "You plays 2 cards" → "You play 2 cards", "You’s" → "Your"
+  const VERB = { goes: 'go', plays: 'play', orders: 'order', passes: 'pass', uses: 'use', eats: 'eat', takes: 'take', wins: 'win' };
+  const youText = t => t.replace(/bYou (\w+)/g, (m, v) => 'You ' + (VERB[v] || v)).replace(/^You’s/, 'Your').replace(/bYou’s/g, 'your')
+    .replace(/^(You use [^:]*: )discards a card, takes/, '$1discard a card, take');
+  function log(s, p, text, kind) { if (s.players.some(pl => pl && pl.name === 'You')) text = youText(text); s.log.push({ r: s.round, p, t: text, k: kind || '' }); if (s.log.length > 300) s.log.splice(0, s.log.length - 300); }
   const pname = (s, p) => s.players[p].name;
   const cur = s => s.hist[s.hist.length - 1];
 
