@@ -68,11 +68,11 @@
     }
     return null;
   }
-  // a player with no name set is called "You": "You plays 2 cards" → "You play 2 cards", "You’s" → "Your"
+  // Shown text only (game-fx.js reads the raw log): a player with no name set is called "You": "You plays 2 cards" → "You play 2 cards", "You’s" → "Your"
   const VERB = { goes: 'go', plays: 'play', orders: 'order', passes: 'pass', uses: 'use', eats: 'eat', takes: 'take', wins: 'win' };
-  const youText = t => t.replace(/bYou (\w+)/g, (m, v) => 'You ' + (VERB[v] || v)).replace(/^You’s/, 'Your').replace(/bYou’s/g, 'your')
+  const youText = t => t.replace(/\bYou (\w+)/g, (m, v) => 'You ' + (VERB[v] || v)).replace(/^You’s/, 'Your').replace(/\bYou’s/g, 'your')
     .replace(/^(You use [^:]*: )discards a card, takes/, '$1discard a card, take');
-  function log(s, p, text, kind) { if (s.players.some(pl => pl && pl.name === 'You')) text = youText(text); s.log.push({ r: s.round, p, t: text, k: kind || '' }); if (s.log.length > 300) s.log.splice(0, s.log.length - 300); }
+  function log(s, p, text, kind) { s.log.push({ r: s.round, p, t: text, k: kind || '' }); if (s.log.length > 300) s.log.splice(0, s.log.length - 300); }
   const pname = (s, p) => s.players[p].name;
   const cur = s => s.hist[s.hist.length - 1];
 
@@ -848,7 +848,7 @@
     return v;
   }
 
-  const api = { newGame, apply, applyRaw, toAct, view, feedOptions, canPass, attackBlock, intelNeeded, score, setBot, leafActs, leafOne,
+  const api = { newGame, youText, apply, applyRaw, toAct, view, feedOptions, canPass, attackBlock, intelNeeded, score, setBot, leafActs, leafOne,
     hungry, canTake, needFood, isCarn, has, trait, MAX, rand, shuffle, clone, findSp, maxBody, upNeed, canIgnore, X, attackIgnore, hib, CARD };
   // the expansion rules (js/flight.js) work on the same state with these engine pieces
   if (Flight) Flight.bind({ X, has, isCarn, trait, take, gainPop, attack, attackBlock, intelNeeded, canTake, hungry, needFood, draw, log, pname, findSp,

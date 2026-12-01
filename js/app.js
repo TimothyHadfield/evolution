@@ -1317,7 +1317,7 @@
   }
   function logHtml(v) {
     const items = v.log.slice(-60).reverse();
-    return '<ul class="log">' + items.map(l => '<li class="' + (l.p === ME ? 'me' : '') + '"><span class="r">R' + l.r + '</span>' + esc(l.t.replace(/^You’s/, 'Your').replace(/ You’s /g, ' your ').replace(/^You (play|pass|eat|use)(e?s)\b/, 'You $1')) + '</li>').join('') + '</ul>';
+    return '<ul class="log">' + items.map(l => '<li class="' + (l.p === ME ? 'me' : '') + '"><span class="r">R' + l.r + '</span>' + esc(E.youText(l.t)) + '</li>').join('') + '</ul>';
   }
   function openLog() { const v = curView(); sheet('Log', logHtml(v) + (store.settings.threat ? '<div class="label" style="margin-top:12px">Who can eat whom</div>' + threatTable(v, O.threatMap(v)) : '')); }
 
@@ -1359,7 +1359,7 @@
       let k = v.log.length - 1;
       while (k >= 0 && v.log[k].r + '|' + v.log[k].t !== ui.logKey) k--;
       const myName = v.players[ME].name + '’s ';
-      if (k >= 0) v.log.slice(k + 1).filter(l => l.k === 'atk' && l.p !== ME && (l.t.indexOf(' attacks ' + myName) > 0 || (myName === 'You’s ' && l.t.indexOf(' attacks your ') > 0)))
+      if (k >= 0) v.log.slice(k + 1).filter(l => l.k === 'atk' && l.p !== ME && l.t.indexOf(' attacks ' + myName) > 0)
         .forEach(l => toast(l.t.replace(' attacks ' + myName, ' attacks your ')));
     }
     ui.logOf = table; ui.logKey = lastKey;

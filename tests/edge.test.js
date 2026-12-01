@@ -69,7 +69,7 @@ test('a player called "You" reads right in the log ("You play", "your")', () => 
   for (let seed = 1; seed < 9; seed++) {
     const players = bots(4, 'easy'); players[0].name = 'You';
     const s = E.newGame({ seed, players, quick: true });
-    const bad = s.log.map(l => l.t).filter(x => /bYou (\w+s)b/.test(x) || /You’s/.test(x) || /^You use .*(discards| takes )/.test(x));
+    const bad = s.log.map(l => E.youText(l.t)).filter(x => /\bYou (\w+s)\b/.test(x) || /You’s/.test(x) || /^You use .*(discards| takes )/.test(x)).filter(x => x !== "You pass." && !/^You pass /.test(x));
     assert.deepStrictEqual(bad.slice(0, 3), []);
   }
 });
