@@ -1209,6 +1209,7 @@
   // the lifted card's full text (name, effect, food number) while you play it
   const infoBtn = () => '<button class="btn" data-act="cardinfo">Card info</button>';
   function actionBar(v, myTurn, fo, dv) {
+    if (v.over && ui.hideOver && v.result) return '<div class="endbar"><span>Game over · ' + winTitle(v) + '</span><button class="btn primary" data-end="showresult">Show result</button></div>';
     if (v.over) return '<button class="btn" data-go="study">Study</button><button class="btn primary" data-go="new">New game</button>';
     if (table.online && net.busy) return '<span class="msg">Sending…</span>';
     if (!myTurn) {
@@ -1321,6 +1322,10 @@
   }
   function openLog() { const v = curView(); sheet('Log', logHtml(v) + (store.settings.threat ? '<div class="label" style="margin-top:12px">Who can eat whom</div>' + threatTable(v, O.threatMap(v)) : '')); }
 
+  function winTitle(v) {
+    const r = v.result;
+    return r.winners.indexOf(ME) >= 0 ? (r.winners.length > 1 ? 'Shared win!' : 'You win!') : r.winners.length > 1 ? r.winners.map(p => esc(v.players[p].name)).join(' and ') + ' share the win' : esc(v.players[r.winners[0]].name) + ' wins';
+  }
   function overPanel(v) {
     const r = v.result;
     if (!r) return '';
@@ -1329,7 +1334,8 @@
       (r.winners.indexOf(ME) >= 0 ? (r.winners.length > 1 ? 'Shared win!' : 'You win!') : r.winners.length > 1 ? r.winners.map(p => esc(v.players[p].name)).join(' and ') + ' share the win' : esc(v.players[r.winners[0]].name) + ' wins') + '</b></div>' +
       '<table class="turns" style="margin:10px 0"><tr><th>Player</th><th>Food</th><th>Pop</th><th>Traits</th><th>Total</th></tr>' +
       rows.map(x => '<tr' + (r.winners.indexOf(x.p) >= 0 ? ' class="win"' : '') + '><td>' + esc(x.p === ME ? 'You' : x.pl.name) + '</td><td class="n">' + x.sc.food + '</td><td class="n">' + x.sc.pop + '</td><td class="n">' + x.sc.traits + '</td><td><b data-tot="' + x.sc.total + '">' + x.sc.total + '</b></td></tr>').join('') +
-      '</table>' + countedLine() + '<div class="row" style="justify-content:flex-end"><button class="btn ghost" data-go="study">Study</button><button class="btn primary" data-go="new">New game</button></div></div></div>';
+      '</table>' + countedLine() + '<div class="row" style="justify-content:flex-end"><button class="btn ghost" data-go="study">Study</button><button class="btn primary" data-go="new">New game</button></div>' +
+      '<div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn ghost" data-end="seeboard">See the board</button></div></div></div>';
   }
 
   function afterRender(v) {
@@ -1394,6 +1400,10 @@
     const v = curView();
     const myTurn = v.toAct.indexOf(ME) >= 0 && !(table.online && net.busy);
     if (t.id === 'over') { ui.hideOver = true; renderPlay(); return; }
+    // Tim, 2026-12-09: "Once a game finishes, the user wants to be able to see how everything went ... or just have a
+    // picture of the board". "See the board" puts the final scores aside; the Game over bar brings them back.
+    if (t.closest('[data-end="seeboard"]')) { ui.hideOver = true; renderPlay(); return; }
+    if (t.closest('[data-end="showresult"]')) { ui.hideOver = false; renderPlay(); return; }
     if (isFluidPlay(v, myTurn) && !t.closest('[data-act]') && fluidClick(t, v)) return;
     if (t.closest('[data-go-clim]')) { climateSheet(v); return; }
     if (t.closest('[data-go-hole]')) { holeSheet(v); return; }

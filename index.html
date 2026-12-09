@@ -474,6 +474,8 @@
   .hand .tc.sel { box-shadow: 0 0 0 2px var(--accent-warm), 0 2px 3px rgba(0,0,0,.25), 0 12px 22px rgba(0,0,0,.45); }
   .hand:empty::before { content: "No cards"; color: rgba(243,239,228,.6); font-size: 13px; position: absolute; left: 0; right: 0; bottom: 20px; text-align: center; }
   .acts { grid-area: acts; display: flex; gap: 7px; min-height: 44px; align-items: center; }
+/* "See the board" (Tim, 2026-12-09): the final scores put aside, this bar brings them back */
+.acts .endbar { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 4px 4px 14px; border-radius: 12px; background: var(--bg-soft); border: 1px solid var(--line); font-weight: 650; font-size: 14px; } .acts .endbar span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .acts .endbar .btn { flex: none; }
   .acts .btn { flex: 1; padding: 0 8px; }
   .acts .msg { flex: 1.4; font-size: 13px; color: rgba(243,239,228,.78); line-height: 1.25; min-width: 0; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
   .acts .msg b { color: #fff; }
@@ -736,7 +738,7 @@
 <script src="js/profile.js?v=9"></script>
 <script src="js/tutorial.js?v=11"></script>
 <script src="js/evoprofile.js?v=9"></script>
-<script src="js/pwa.js?v=13" data-version="26"></script>
-<script src="js/app.js?v=25"></script>
+<script src="js/pwa.js?v=13" data-version="27"></script>
+<script src="js/app.js?v=26"></script>
 </body>
 </html>

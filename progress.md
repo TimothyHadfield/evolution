@@ -17,6 +17,7 @@ Live: https://timothyhadfield.github.io/evolution/
 ## Status
 | Part | State |
 |---|---|
+| End view 2026-12-09 (app.js v26, pwa 27) | Tim: "Once a game finishes, the user wants to be able to see how everything went ... or just have a picture of the board". The final-scores box covered the table (a tap outside hid it, with no way back). Now it has "See the board": the box goes away, every species in view, and the action bar shows "Game over · <result> · Show result", which brings the box back (Study, New game). Study and the Log were already there. Reset on a new game (`ui.hideOver`). `node tests/endview-ui.mjs [url] [--shots dir]` (serves itself; a real 3-player game by Hard computers; WebKit 393x659 + Chromium 1280x800): failed on the old live build, passes now. Online not tested with two browsers. |
 | Deck (129 cards, 17 traits, exact food numbers) | Done, tested |
 | Rules engine (2017 rulebook, Quick Play variant, 2–6 players) | Done, 35 tests |
 | Computers (Easy, Medium, Hard) | Done. 2 players: Hard beats Easy 99%, Medium 73%; Medium beats Easy 77% (1,400 games). At a 4-player table against three Medium: Hard wins 52% (fair share 25%) |
