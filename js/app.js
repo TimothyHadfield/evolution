@@ -89,8 +89,36 @@
   function meta(o) {
     return Object.assign({ notes: [], gid: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), moved: false, helped: false, recorded: false, daily: null, tut: false, undo: null }, o);
   }
-  function undoMode() { const g = store.game; return !!(table && !table.online && g && !g.tut && !g.daily); }
+  function undoMode() { const g = store.game; return !!(table && !table.online && g && !g.tut && !g.daily) && !isChal(); }
   function canUndo() { const g = store.game; return undoMode() && !!g.undo && !g.state.over; }
+  // ---- the game log (shared kit js/profile.js) follows the table: opens the record, or carries it on after a reload (repeats are ignored)
+  const slotNow = () => (table && table.online ? 'online' : 'g');
+  const isChal = () => PF() && !!table && window.Profile.isChallenge(slotNow());
+  const chalOpen = slot => { const o = PF() && window.Profile.openGame(slot); return !!(o && o.c); };
+  /** Leaving a challenge game says what it costs first; otherwise the game's own question. */
+  function askLeave(slot, msg, yes, then) {
+    if (chalOpen(slot)) window.Profile.confirmQuit(slot).then(y => { if (y) then(); }); else confirmBox(msg, yes, then);
+  }
+  function logSync() {
+    if (!PF()) return;
+    const P = window.Profile, on = !!(table && table.online), g = store.game;
+    let code = null; try { code = localStorage.getItem('online.evolution'); } catch (e) { /* blocked */ }
+    if (!on && !store.online && !code) P.settle(false, 'online');
+    if (!g || g.tut) P.settle(false);
+    if (on) {
+      const sn = table.snap, v = sn && sn.pub && sn.mySeat >= 0 ? table.view() : null;
+      if (v && !v.over && sn.code) P.begin({ slot: 'online', key: sn.code, mode: 'online', players: v.players.length, seat: EP.seatOf(v, ME), variant: EP.variant(v), opp: (sn.seats || []).filter(x => x.kind !== 'human').map(() => (sn.options || {}).level || 'hard') });
+      return;
+    }
+    if (!g || !g.state || g.tut || g.recorded || g.state.over || !table) return;
+    const st = g.state;
+    P.begin({ key: g.gid, mode: 'computer', level: g.level, players: st.players.length, seat: EP.seatOf(st, 0), variant: EP.variant(st), opp: st.players.slice(1).map(p => p.bot || g.level), daily: !!g.daily, seed: g.seed, challenge: g.fresh ? undefined : false });
+  }
+  function recordOnline(v) {
+    if (!PF() || !window.Profile.openGame('online') || !v.result) return;
+    const w = v.result.winners.indexOf(ME) >= 0, tie = w && v.result.winners.length > 1, d = EP.details(v, ME, null);
+    try { window.Profile.recordResult({ mode: 'online', level: null, won: w && !tie, draw: tie, score: d.score, log: Object.assign(d, { slot: 'online' }) }); } catch (e) { /* the stats never stop the game */ }
+  }
   // one result per game: a finished game, or one left after your first move (a loss); the guided game never counts
   function recordGame(g) {
     if (!PF() || !g || !g.state || g.recorded || g.tut || !(g.state.over || g.moved)) return null;
@@ -98,12 +126,13 @@
     try {
       const r = EP.result({ st: g.state, me: 0, level: g.level, helped: g.helped, daily: !!g.daily });
       if (g.daily) r.date = g.daily;
+      r.log = Object.assign(EP.details(g.state, 0, g.notes), g.state.over ? {} : { abort: true });
       return (ui.rec = { gid: g.gid, out: window.Profile.recordResult(r) });
     } catch (e) { return null; }
   }
   // a game you leave before it ends: counted as a loss once you've made a move
   const leaving = () => { const g = store.game; return !!(g && g.state && !g.state.over && g.moved && !g.recorded && !g.tut && isLocal()); };
-  function abandon() { if (leaving()) recordGame(store.game); }
+  function abandon() { if (leaving()) recordGame(store.game); else if (PF() && isLocal()) window.Profile.abandon(); }
   let table = null;
   if (store.game && store.game.state) {
     // a game saved before My stats existed: never record it late; leaving it counts once you'd moved
@@ -200,16 +229,18 @@
       if (!table || !table.online) { table = new OnlineTable(net.room); resetSel(); net.savedLast = false; ui.fxFresh = snap.status === 'playing'; }
       table.snap = snap;
       ME = snap.mySeat >= 0 ? snap.mySeat : 0;
-      if (snap.status === 'finished' && snap.pub && !net.savedLast) { net.savedLast = true; store.last = { view: EvoOnlineGame.viewFromSnap(snap), notes: [], online: true }; save(); }
+      if (snap.status === 'finished' && snap.pub && !net.savedLast) { net.savedLast = true; store.last = { view: EvoOnlineGame.viewFromSnap(snap), notes: [], online: true }; recordOnline(store.last.view); save(); }
     } else if (table && table.online) backToLocal();
     if (snap.status === 'closed' || snap.status === 'left') {
       store.online = false; save();
+      if (PF()) window.Profile[snap.status === 'closed' ? 'cancel' : 'abandon']('online');
       if (snap.status === 'closed') toast('The room was closed');
     }
     if (ui.tab === 'play') renderPlay();
   }
   function leaveOnline() {
     const r = net.room;
+    if (PF()) window.Profile.abandon('online');
     store.online = false; ui.online = false; save();
     backToLocal(); resetSel();
     if (r) r.leave().catch(() => {});
@@ -453,7 +484,7 @@
 
   // ================================================================== PLAY
   const vPlay = $('#v-play');
-  function renderPlay() { if (table) renderGame(); else if (ui.online) renderOnline(); else renderSetup(); }
+  function renderPlay() { logSync(); if (table) renderGame(); else if (ui.online) renderOnline(); else renderSetup(); }
 
   function renderSetup() {
     const st = store.settings;
@@ -467,6 +498,7 @@
       '<div class="seg" data-set="level">' + LEVELS.map(l => '<button aria-pressed="' + (st.level === l) + '" data-v="' + l + '">' + cap(l) + '</button>').join('') + '</div>' +
       '<div class="row"><span class="label grow">Game version</span><button class="btn small ghost" data-go="addons">' + addonsLabel(st.exp) + '</button></div>' +
       '<div class="seg" data-set="ver">' + VERSIONS.map(([k, l]) => '<button aria-pressed="' + (st.exp.v === k) + '" data-v="' + k + '"' + (k === 'climate' && !CL ? ' disabled' : '') + '>' + l + '</button>').join('') + '</div>' +
+      (PF() ? window.Profile.challengeHTML() : '') +
       '<button class="btn primary" data-go="start" style="width:100%">Start game</button></div>' +
       (PF() ? '<div class="row pf-row"><button class="btn grow pf-open" data-go="stats">' + window.Profile.avatarSVG(window.Profile.avatar, 22) + 'My stats</button><button class="btn grow" data-go="daily">' + (dailyDone() ? 'Daily ✓' : 'Daily game') + '</button></div>' : '') +
       '<div class="panel"><div class="row"><span class="label grow">With friends</span></div>' +
@@ -547,6 +579,7 @@
           '<p class="muted small" style="margin:0">Waiting for the host to start…</p>') + '</div>';
     } else {
       body = '<div class="panel"><span class="label">Your name</span><input class="txt" id="on-name" maxlength="20" autocomplete="off" placeholder="Name" value="' + esc(store.settings.name || '') + '">' +
+        (PF() ? window.Profile.challengeHTML() : '') +
         '<button class="btn primary" data-on="create" style="width:100%"' + (net.connecting ? ' disabled' : '') + '>New room · ' + (store.settings.opps + 1) + ' seats</button>' +
         '<div class="row"><input class="txt code" id="on-code" maxlength="5" autocomplete="off" autocapitalize="characters" placeholder="CODE"><button class="btn" data-on="join"' + (net.connecting ? ' disabled' : '') + '>Join</button></div>' +
         '<p class="muted small" style="margin:0">Seats and computer level come from the setup screen. Open seats become computers.</p></div>';
@@ -576,7 +609,7 @@
     if (k === 'tut') return startTutorial();
     if (k === 'study') return showTab('study', true);
     if (k === 'new') {
-      if (table && table.online) { confirmBox('Leave the online room?', 'Leave', leaveOnline); return; }
+      if (table && table.online) { askLeave('online', 'Leave the online room?', 'Leave', leaveOnline); return; }
       return startLocal();
     }
     if (k === 'menu') return openMenu();
@@ -595,21 +628,21 @@
     if (tour && !o.tut && tour.current() >= 0) tour.stop();
     clearTimeout(ui.botTimer); ui.gen++;
     const st = store.settings;
-    let state, level = st.level;
+    let state, level = st.level, seed = (Math.random() * 4294967296) >>> 0;
     if (o.tut) { state = TU.build(E, st.name || 'You'); level = TU.LEVEL; }
     else if (o.daily) {
       // today's Daily: the same deal for everyone (standard rules), you + 2 Medium computers
       level = EP.DAILY.level;
       const players = [{ name: st.name || 'You', bot: null }];
       for (let i = 0; i < EP.DAILY.computers; i++) players.push({ name: 'Computer ' + (i + 1), bot: level });
-      state = E.newGame({ seed: window.Profile.daily.seed(o.daily, 1), players, quick: false, stepBots: true });
+      state = E.newGame({ seed: seed = window.Profile.daily.seed(o.daily, 1), players, quick: false, stepBots: true });
     } else {
       const players = [{ name: st.name || 'You', bot: null }];
       for (let i = 0; i < st.opps; i++) players.push({ name: 'Computer ' + (i + 1), bot: st.level });
       // the chosen version + add-ons (the Daily game and the guided game stay the base game)
-      state = E.newGame({ seed: (Math.random() * 4294967296) >>> 0, players, quick: st.quick, stepBots: true, exp: playExp(st.exp) });
+      state = E.newGame({ seed, players, quick: st.quick, stepBots: true, exp: playExp(st.exp) });
     }
-    store.game = meta({ state, level, daily: o.daily || null, tut: !!o.tut });
+    store.game = meta({ fresh: true, seed, state, level, daily: o.daily || null, tut: !!o.tut });
     ME = 0;
     table = new LocalTable(store.game);
     resetSel(); ui.prevLog = 0; ui.hideOver = false; ui.fxFresh = true; ui.rec = null;
@@ -633,7 +666,7 @@
     if (dailyDone()) { window.Profile.openPanel({ tab: 'daily' }); return; }
     if (table && table.online) { toast('Leave the online room first'); return; }
     const go = () => startLocal({ daily: window.Profile.daily.date() });
-    if (leaving()) confirmBox('Start today’s Daily game? The game on the table counts as a loss.', 'Start', go); else go();
+    if (leaving() || chalOpen('g')) askLeave('g', 'Start today’s Daily game? The game on the table counts as a loss.', 'Start', go); else go();
   }
   function openStats() { if (PF()) { closeSheet(); window.Profile.openPanel(); } }
   function openRules(open) {
@@ -739,7 +772,8 @@
       v.phase === 'react' ? (myTurn ? 'You are attacked' : 'Attack…') : '';
     const status = '<div class="status"><span class="pill">R' + v.round + (v.lastRound ? ' · last' : '') + '</span>' +
       '<span class="ph grow' + (myTurn && !v.over ? ' me' : '') + '">' + phaseTxt + '</span>' +
-      (store.settings.hints && !v.over && myTurn && isLocal() ? '<button class="icon-btn" data-go="hint" aria-label="Hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg></button>' : '') +
+      (isChal() ? window.Profile.markHTML(slotNow()) : '') +
+      (store.settings.hints && !isChal() && !v.over && myTurn && isLocal() ? '<button class="icon-btn" data-go="hint" aria-label="Hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg></button>' : '') +
       (undoMode() && !v.over ? '<button class="icon-btn" data-go="undo" aria-label="Undo your last move" title="Undo your last move"' + (canUndo() ? '' : ' disabled') + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>' : '') +
       '<button class="icon-btn" id="btn-sheet-log" data-go="log" aria-label="Log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button>' +
       '<button class="icon-btn" data-go="menu" aria-label="Menu"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></div>';
@@ -757,12 +791,12 @@
 
     // --- watering hole + odds
     let oddsTxt = '';
-    if (store.settings.odds && !v.over && (v.phase === 'food' || v.phase === 'play')) {
+    if (store.settings.odds && !isChal() && !v.over && (v.phase === 'food' || v.phase === 'play')) {
       const myF = myFoodNum(v, true);
       const fc = O.holeForecast(v, myF);
       const need = O.plantDemand(dv);
       oddsTxt = '<div class="odds">Next <b>~' + fc.mean.toFixed(1) + '</b> <span class="muted">' + fc.lo + '–' + fc.hi + '</span><br>Need <b>' + needAfter(dv) + '</b></div>';
-    } else if (store.settings.odds && v.phase === 'feed') {
+    } else if (store.settings.odds && !isChal() && v.phase === 'feed') {
       oddsTxt = '<div class="odds">Need <b>' + O.plantDemand(v) + '</b></div>';
     }
     const cur = v.hist && v.hist[v.hist.length - 1];
@@ -1714,9 +1748,9 @@
       closeSheet();
       const loss = leaving() ? ' This game counts as a loss.' : '';
       if (b.dataset.m === 'rules') openRules();
-      if (b.dataset.m === 'new') confirmBox('Start a new game?' + loss, 'New game', () => startLocal());
-      if (b.dataset.m === 'leave') confirmBox('Leave the online room?', 'Leave', leaveOnline);
-      if (b.dataset.m === 'quit') confirmBox('End this game?' + loss, 'End', () => { abandon(); if (tour && tour.current() >= 0) tour.stop(); clearTimeout(ui.botTimer); ui.gen++; store.game = null; table = null; save(); renderPlay(); });
+      if (b.dataset.m === 'new') askLeave('g', 'Start a new game?' + loss, 'New game', () => startLocal());
+      if (b.dataset.m === 'leave') askLeave('online', 'Leave the online room?', 'Leave', leaveOnline);
+      if (b.dataset.m === 'quit') askLeave('g', 'End this game?' + loss, 'End', () => { abandon(); if (tour && tour.current() >= 0) tour.stop(); clearTimeout(ui.botTimer); ui.gen++; store.game = null; table = null; save(); renderPlay(); });
     });
   }
   function rulesSheet() {
@@ -2044,7 +2078,7 @@
     const b = e.target.closest('[data-speed] button');
     if (b) { store.settings.speed = b.dataset.v; save(); renderSettings(); }
     const x = e.target.closest('[data-s]');
-    if (x) { const k = x.dataset.s; if (k === 'rules') openRules(); else if (k === 'stats') openStats(); else if (k === 'tut') { const go = () => startTutorial(); if (leaving()) confirmBox('Start the guided game? The game on the table counts as a loss.', 'Start', go); else go(); } }
+    if (x) { const k = x.dataset.s; if (k === 'rules') openRules(); else if (k === 'stats') openStats(); else if (k === 'tut') { const go = () => startTutorial(); if (leaving() || chalOpen('g')) askLeave('g', 'Start the guided game? The game on the table counts as a loss.', 'Start', go); else go(); } }
   });
 
   // ------------------------------------------------------------------ boot

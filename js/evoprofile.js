@@ -29,11 +29,27 @@
   // Today's Daily game: the same deal for everyone that day. Standard rules, you + 2 Medium computers.
   const DAILY = { level: 'medium', computers: 2 };
 
+  // Names for the Stats tab (the game log, kit 2.0)
+  const LOG = { scoreName: 'Points', othersName: 'Best opponent', roundsName: 'Rounds', note: 'No undo, hints or odds. Quitting is a loss.',
+    x: { food: { name: 'Food points', dp: 1 }, pop: { name: 'Population points', dp: 1 }, traits: { name: 'Trait points', dp: 1 }, species: { name: 'Species at the end', dp: 1 }, starve: { name: 'Population starved', dp: 1 }, lost: { name: 'Points lost feeding', dp: 1 }, best: { name: 'Best feeding choices', pct: true } } };
+  const VERS = { base: 'Base game', flight: 'Flight', climate: 'Climate' };
+  const variant = st => (VERS[(st.exp || {}).v] || 'Base game') + (st.quick ? ', Quick Play' : '');
+  const mod = (a, n) => ((a % n) + n) % n;
+  /** Who fed first in round 1 (the first player moves on one place each round). 1 = you. */
+  const seatOf = (st, me) => (st.round ? mod(me - (st.first - (st.round - 1)), st.players.length) + 1 : null);
+  // st = the engine state or a view of it; notes = the study notes ([] online)
+  function details(st, me, notes) {
+    const R = st.result, s = R && R.scores[me], p = st.players[me] || { species: [] }, f = (notes || []).filter(n => n && n.k === 'feed');
+    return { score: s ? s.total : null, others: R ? R.scores.filter((_, i) => i !== me).map(q => q.total) : null, rounds: st.round || null, players: st.players.length, seat: seatOf(st, me), variant: variant(st),
+      x: Object.assign({ species: p.species.length, starve: (st.hist || []).reduce((a, h) => a + ((h.popLost || [])[me] || 0), 0), lost: f.length ? Math.round(f.reduce((a, n) => a + n.lost, 0) * 10) / 10 : null, best: f.length ? f.filter(n => n.lost < 0.01).length / f.length : null },
+        s ? { food: s.food, pop: s.pop, traits: s.traits } : {}) };
+  }
+
   function init(onDaily) {
     if (!root.Profile) return false;
     root.Profile.init({
       game: 'evolution', levels: LEVELS, achievements: ACH, draws: true,
-      modes: { computer: { name: 'vs computer' }, help: { name: 'With help' } },
+      modes: { computer: { name: 'vs computer' }, help: { name: 'With help' }, online: { name: 'Online' } }, log: LOG,
       daily: { title: 'Daily game', onPlay: () => onDaily && onDaily() },
     });
     return true;
@@ -56,7 +72,7 @@
     return { mode, level: mode === 'computer' ? (RANK[g.level] != null ? g.level : null) : null, won: w, draw, score: sc ? sc.total : 0, daily: !!g.daily, extra };
   }
 
-  const api = { LEVELS, ACH, DAILY, RANK, init, result };
+  const api = { LEVELS, ACH, DAILY, RANK, LOG, variant, seatOf, details, init, result };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.EvoProfile = api;
 })(typeof window !== 'undefined' ? window : globalThis);
