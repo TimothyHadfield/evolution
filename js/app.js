@@ -209,9 +209,11 @@
   const net = { room: null, snap: null, busy: false, sentV: null, timer: null, savedLast: false, connecting: false };
   function loadOnline() {
     if (net.room) return Promise.resolve(net.room);
-    return import(new URL('js/online.js?v=a3d0418b', location.href).href).then(mod => {
+    return import(new URL('js/online.js?v=9e5f984d', location.href).href).then(mod => {
       if (net.room) return net.room;
       net.room = mod.createOnline({ game: EvoOnlineGame.game, gameId: 'evolution', botDelayMs: 700 });
+      // "Find players" (shared online.js): lists waiting rooms; a tap types the code and presses Join.
+      mod.findPlayers({ online: net.room, code: '#on-code', join: '[data-on="join"]', create: '[data-on="create"]' });
       net.room.on('change', onNet);
       net.room.on('error', msg => { unbusy(); toast(String(msg)); if (ui.tab === 'play') renderPlay(); });
       return net.room;
@@ -267,7 +269,7 @@
     const name = store.settings.name || 'Player';
     const codeEl = $('#on-code');
     const code = codeEl ? codeEl.value.trim().toUpperCase() : '';
-    if (k === 'join' && code.length !== 5) { toast('Room codes have 5 letters'); return; }
+    if (k === 'join' && !/^([0-9]{2}|[A-Z0-9]{4,8})$/.test(code)) { toast('Type the room code'); return; }
     if (net.connecting) return;
     net.connecting = true; renderPlay();
     let r;
