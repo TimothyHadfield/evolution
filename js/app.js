@@ -209,7 +209,7 @@
   const net = { room: null, snap: null, busy: false, sentV: null, timer: null, savedLast: false, connecting: false };
   function loadOnline() {
     if (net.room) return Promise.resolve(net.room);
-    return import(new URL('js/online.js?v=f6b7aa0c', location.href).href).then(mod => {
+    return import(new URL('js/online.js?v=7fa634ee', location.href).href).then(mod => {
       if (net.room) return net.room;
       net.room = mod.createOnline({ game: EvoOnlineGame.game, gameId: 'evolution', botDelayMs: 700 });
       // "Find players" (shared online.js): lists waiting rooms; a tap types the code and presses Join.
