@@ -492,7 +492,7 @@
     const st = store.settings;
     const sample = [EvoCards.ALL.findIndex(c => c.trait === 'Carnivore'), EvoCards.ALL.findIndex(c => c.trait === 'Long Neck'), EvoCards.ALL.findIndex(c => c.trait === 'Hard Shell')];
     vPlay.innerHTML = '<div class="setup home">' +
-      '<div class="hero"><img src="icon.svg" alt=""><div class="grow"><h1>Evolution Lab</h1><p>Grow species, feed them, out-evolve the table.</p></div>' + (COACH && TU ? '<button class="btn small" data-go="rules">Rules</button>' : '') + '</div>' +
+      '<div class="hero"><a class="hub" href="../" aria-label="All games"><img src="icon.svg" alt=""></a><div class="grow"><h1>Evolution Lab</h1><p>Grow species, feed them, out-evolve the table.</p></div>' + (COACH && TU ? '<button class="btn small" data-go="rules">Rules</button>' : '') + '</div>' +
       '<div class="art-strip">' + sample.filter(i => i >= 0).map((id, k) => cardFace(id, { cls: 'deal', delay: k * 90 })).join('') + '</div>' +
       '<div class="panel p-comp"><span class="label">Computers</span>' +
       '<div class="seg" data-set="opps">' + [1, 2, 3, 4, 5].map(n => '<button aria-pressed="' + (st.opps === n) + '" data-v="' + n + '">' + n + '</button>').join('') + '</div>' +
@@ -773,7 +773,7 @@
     const phaseTxt = v.over ? 'Game over' : v.phase === 'food' ? 'Pick a food card' : v.phase === 'play' ? 'Play cards' : v.phase === 'leaf' ? (myTurn ? 'Order your leaf traits' : 'Reveal') : v.phase === 'feed' ? (v.turn === ME ? 'Your feeding turn' : esc(v.players[v.turn] ? v.players[v.turn].name : '') + ' is feeding') :
       v.phase === 'event' ? (myTurn ? 'Your events' : esc(v.ev && v.players[v.ev.turn] ? v.players[v.ev.turn].name : '') + ' plays events') :
       v.phase === 'react' ? (myTurn ? 'You are attacked' : 'Attack…') : '';
-    const status = '<div class="status"><span class="pill">R' + v.round + (v.lastRound ? ' · last' : '') + '</span>' +
+    const status = '<div class="status"><a class="hub" href="../" aria-label="All games"><img src="icon.svg" alt=""></a><span class="pill">R' + v.round + (v.lastRound ? ' · last' : '') + '</span>' +
       '<span class="ph grow' + (myTurn && !v.over ? ' me' : '') + '">' + phaseTxt + '</span>' +
       (isChal() ? window.Profile.markHTML(slotNow()) : '') +
       (store.settings.hints && !isChal() && !v.over && myTurn && isLocal() ? '<button class="icon-btn" data-go="hint" aria-label="Hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg></button>' : '') +

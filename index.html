@@ -710,6 +710,12 @@
   .coach-rules .vids a { font-weight: 600; }
   .pf-row .btn { min-width: 0; }
   .icon-btn:disabled { opacity: .35; cursor: default; }
+/* the game's icon at the top left: opens the menu of all games (on a laptop the menu on the edge has it) */
+.hub { position: relative; flex: none; display: block; width: 26px; height: 26px; }
+:not(.hero) > .hub img { display: block; width: 26px; height: 26px; border-radius: 6px; }
+.hub::after { content: ""; position: absolute; inset: -8px -10px -8px -8px; }
+.hero .hub { width: auto; height: auto; } .hero .hub img, .hero .hub svg { display: block; }
+@media (min-width: 900px) { :not(.hero) > .hub { display: none; } }
 </style>
 </head>
 <body>
@@ -745,7 +751,7 @@
 <script src="js/profile.js?v=2.4.3"></script>
 <script src="js/tutorial.js?v=11"></script>
 <script src="js/evoprofile.js?v=10"></script>
-<script src="js/pwa.js?v=34" data-version="34"></script>
-<script src="js/app.js?v=34"></script>
+<script src="js/pwa.js?v=35" data-version="35"></script>
+<script src="js/app.js?v=35"></script>
 </body>
 </html>
