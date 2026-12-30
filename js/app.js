@@ -350,7 +350,7 @@
   }
   // Back closes an open sheet or question instead of leaving the page: each one gets a history entry,
   // which is taken back off when it is closed another way
-  function overlayOpen() { return !!($('#sheet') || document.querySelector('.confirm-back:not(#over)')); }
+  function overlayOpen() { return !!($('#sheet') || document.querySelector('.confirm-back:not(#over)') || (COACH && COACH.rulesOpen())); }
   function overlayOpened() {
     if (ui.ovHist) return;
     try { history.pushState({ tab: ui.tab, ov: 1 }, '', location.hash || '#' + ui.tab); ui.ovHist = true; } catch (e) { /* file:// */ }
@@ -449,7 +449,7 @@
   }
   window.addEventListener('popstate', e => {
     if (ui.skipPop) { ui.skipPop = false; return; }
-    if (COACH && COACH.rulesOpen()) { COACH.closeRules(); try { history.pushState({ tab: ui.tab }, '', location.hash || '#' + ui.tab); } catch (x) { /* file:// */ } return; }
+    if (COACH && COACH.rulesOpen()) { ui.ovHist = false; COACH.closeRules(); return; }
     if (window.Profile && window.Profile.isOpen()) { window.Profile.closePanel(); try { history.pushState({ tab: ui.tab }, '', location.hash || '#' + ui.tab); } catch (x) { /* file:// */ } return; }
     if (overlayOpen()) { ui.ovHist = false; const box = document.querySelector('.confirm-back:not(#over)'); if (box) box.remove(); const s = $('#sheet'); if (s) s.remove(); return; }
     const st = e.state || {};
@@ -680,7 +680,8 @@
     const more = [{ id: 'flight', title: 'Flight and add-ons', short: 'Flight', html: FLIGHT_HTML() }];
     if (CL) more.push({ id: 'climate', title: 'Evolution: Climate', short: 'Climate', html: climateRulesHtml() });
     r.sections.splice(k < 0 ? Math.max(0, r.sections.length - 1) : k, 0, ...more);
-    COACH.rules(Object.assign(r, { open }));
+    COACH.rules(Object.assign(r, { open, onClose: overlayClosed }));
+    overlayOpened();   // Back closes the rules
   }
   // the expansion rules in our own words (sources: docs/rules-check.md)
   function FLIGHT_HTML() {
