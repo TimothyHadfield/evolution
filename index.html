@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="css/table.css?v=7">
 <link rel="stylesheet" href="css/coach.css?v=13">
 <link rel="stylesheet" href="css/profile.css?v=2.4.2">
+<link rel="stylesheet" href="css/start.css?v=1">
 <style>
   :root {
     --bg: #0f1117; --bg-soft: #161923; --card: #1a1e2b; --card-hover: #212636; --line: #2a3042;
@@ -605,6 +606,12 @@
   .hero h1 { margin: 0; font-size: 24px; letter-spacing: -.01em; }
   .hero p { margin: 0; color: var(--muted); font-size: 13px; }
   .setup .panel { display: flex; flex-direction: column; gap: 10px; }
+  /* the first screen (css/start.css): the game's name above the cards; on a laptop the bar above says it */
+  .st-top { flex: none; width: 100%; max-width: 560px; margin: 0 auto 10px; }
+  .st-top h1 { font-size: 20px; } .st-top .hub img { width: 34px; height: 34px; border-radius: 8px; }
+  @media (orientation: landscape) and (max-height: 500px) { .st-top { max-width: 900px; margin-bottom: 6px; } .st-top h1 { font-size: 17px; } .st-top .hub img { width: 28px; height: 28px; } }
+  @media (min-width: 900px) { .st-top { display: none; } }
+  .hero .st-back { margin: -8px -10px -8px -12px; }
   .txt { font-size: 16px; background: var(--bg-soft); color: var(--text); border: 1px solid var(--line); border-radius: 8px; min-height: 42px; padding: 0 12px; width: 100%; min-width: 0; }
   select.txt { -webkit-appearance: none; appearance: none; padding-right: 32px; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: right 17px center, right 12px center; background-size: 5px 5px; background-repeat: no-repeat; }
   .txt.code { text-transform: uppercase; letter-spacing: .2em; font-weight: 700; flex: 1; }
@@ -751,7 +758,9 @@
 <script src="js/profile.js?v=2.4.3"></script>
 <script src="js/tutorial.js?v=11"></script>
 <script src="js/evoprofile.js?v=10"></script>
-<script src="js/pwa.js?v=36" data-version="36"></script>
-<script src="js/app.js?v=36"></script>
+<script src="js/start.js?v=1"></script>
+<script src="js/start-art.js?v=1"></script>
+<script src="js/pwa.js?v=36" data-version="37"></script>
+<script src="js/app.js?v=37"></script>
 </body>
 </html>

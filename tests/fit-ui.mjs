@@ -77,7 +77,7 @@ async function open(w, h, store) {
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));
-  await page.goto(BASE, { waitUntil: 'load' });
+  await page.goto(BASE + '#play', { waitUntil: 'load' });
   await page.waitForTimeout(1500);
   // a first-visit offer (guided game) is not part of the table
   await page.evaluate(() => document.querySelectorAll('.coach-offer, .coach-back').forEach(e => e.remove()));

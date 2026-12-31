@@ -10,7 +10,10 @@ const step = (p) => p.evaluate(() => {
 await check({
   game: 'evolution', url: process.argv[2], out: process.argv[3],
   init: () => { try { if (!localStorage.getItem('evolution:v1')) localStorage.setItem('evolution:v1', JSON.stringify({ v: 1, settings: { level: 'easy', opps: 2, speed: 'fast' } })); } catch (e) {} },
-  ready: async (p) => { await p.waitForTimeout(800); const no = p.getByText('No thanks', { exact: true }); if (await no.isVisible().catch(() => false)) await no.click(); },
+  ready: async (p) => { await p.waitForTimeout(800); const no = p.getByText('No thanks', { exact: true }); if (await no.isVisible().catch(() => false)) await no.click();
+    // the start screen: on with the saved game, else the base game's card
+    const go = p.locator('[data-st-go]:visible'), card = p.locator('[data-st-card="base"]:visible');
+    if (await go.count()) await go.click(); else if (await card.count()) await card.click(); },
   setup: (p) => p.click('[data-set="opps"] [data-v="1"]'),
   start: async (p) => { await p.click('[data-go="start"]'); await p.waitForTimeout(500); },
   off: (p) => p.evaluate(() => !document.querySelector('[data-go="undo"], [data-go="hint"], #v-play .odds')),

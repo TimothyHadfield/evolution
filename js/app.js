@@ -249,7 +249,7 @@
     renderPlay();
   }
   async function onlineBtn(k) {
-    if (k === 'open') { ui.online = true; try { history.pushState({ tab: 'play', on: 1 }, '', '#play'); } catch (e) { /* file:// */ } renderPlay(); loadOnline().catch(() => toast('Online play couldn’t load. Check your internet.')); return; }
+    if (k === 'open') { ui.online = true; ui.cards = false; try { history.pushState({ tab: 'play', on: 1 }, '', '#play'); } catch (e) { /* file:// */ } renderPlay(); loadOnline().catch(() => toast('Online play couldn’t load. Check your internet.')); return; }
     if (k === 'back') {
       if (net.snap && net.snap.status === 'lobby') { confirmBox('Leave this room?', 'Leave', leaveOnline); return; }
       if (history.state && history.state.on) { history.back(); return; } // the same as the phone's Back
@@ -289,7 +289,7 @@
   // fluid play (food card placed in the play turn): food = my planned food card, foodAt = how many planned plays
   // came before it (so Undo takes back in order), grow = a card put on the discard pile, waiting for Body / Pop / +
   const FINALE_MS = 4500, FINALE_FAST = 2500; // how long a just-ended game stays on the table
-  const ui = { hideOver: false, online: false, tab: 'play', sel: null, mode: 'trait', draft: [], food: null, foodAt: 0, grow: null, feedSel: null, target: null, needCard: null, cycle: [], prevLog: 0, botTimer: null, gen: 0, labTab: 'traits', calc: null, studyRound: null };
+  const ui = { cards: false /* the first screen is up: the table and the computers wait */, hideOver: false, online: false, tab: 'play', sel: null, mode: 'trait', draft: [], food: null, foodAt: 0, grow: null, feedSel: null, target: null, needCard: null, cycle: [], prevLog: 0, botTimer: null, gen: 0, labTab: 'traits', calc: null, studyRound: null };
   function resetSel() { ui.sel = null; ui.mode = 'trait'; ui.draft = []; ui.food = null; ui.foodAt = 0; ui.grow = null; ui.feedSel = null; ui.target = null; ui.needCard = null; ui.cycle = []; }
   function restoreDraft() {
     try {
@@ -353,7 +353,7 @@
   function overlayOpen() { return !!($('#sheet') || document.querySelector('.confirm-back:not(#over)') || (COACH && COACH.rulesOpen())); }
   function overlayOpened() {
     if (ui.ovHist) return;
-    try { history.pushState({ tab: ui.tab, ov: 1 }, '', location.hash || '#' + ui.tab); ui.ovHist = true; } catch (e) { /* file:// */ }
+    try { history.pushState({ tab: ui.tab, cards: ui.cards ? 1 : 0, ov: 1 }, '', urlOf(ui.tab, ui.cards)); ui.ovHist = true; } catch (e) { /* file:// */ }
   }
   function overlayClosed() {
     setTimeout(() => {
@@ -429,20 +429,26 @@
   $('#tabs').addEventListener('click', e => {
     const b = e.target.closest('button[data-tab]');
     if (!b) return;
-    showTab(b.dataset.tab, true);
+    // Play leads to the game on the table, else to the first screen; tapped again there, always to the first screen
+    showTab(b.dataset.tab, true, ui.tab === 'play' || !table);
   });
-  function showTab(tab, push) {
+  // the address: the first screen has none, #play goes straight in (a reload in the middle of a game keeps it)
+  const urlOf = (tab, cards) => (tab === 'play' && cards ? location.pathname + location.search : '#' + tab);
+  // cards: Play opens on its first screen, a card per game version (never over online play)
+  function showTab(tab, push, cards) {
     if (!['play', 'lab', 'study', 'settings'].includes(tab)) tab = 'play';
-    const from = ui.tab;
+    const from = ui.tab, was = ui.cards;
     ui.tab = tab;
+    ui.cards = tab === 'play' && !!cards && !ui.online && !(table && table.online);
     const ov = ui.ovHist; ui.ovHist = false; // a sheet's history entry becomes the new tab's entry
     const s = $('#sheet'); if (s) s.remove();
     document.querySelectorAll('.confirm-back:not(#over)').forEach(b => b.remove());
     document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + tab));
     try {
-      if (push && ov) history.replaceState({ tab }, '', '#' + tab);
-      else if (push && tab !== from) history.pushState({ tab }, '', '#' + tab);
+      const st = ui.cards ? { tab, cards: 1 } : { tab }, moved = tab !== from || ui.cards !== was;
+      if (push && ov && moved) history.replaceState(st, '', urlOf(tab, ui.cards));
+      else if (push && moved) history.pushState(st, '', urlOf(tab, ui.cards));
       else if (ov) { ui.skipPop = true; history.back(); }
     } catch (e) { /* file:// */ }
     render();
@@ -450,15 +456,15 @@
   window.addEventListener('popstate', e => {
     if (ui.skipPop) { ui.skipPop = false; return; }
     if (COACH && COACH.rulesOpen()) { ui.ovHist = false; COACH.closeRules(); return; }
-    if (window.Profile && window.Profile.isOpen()) { window.Profile.closePanel(); try { history.pushState({ tab: ui.tab }, '', location.hash || '#' + ui.tab); } catch (x) { /* file:// */ } return; }
+    if (window.Profile && window.Profile.isOpen()) { window.Profile.closePanel(); try { history.pushState({ tab: ui.tab, cards: ui.cards ? 1 : 0 }, '', urlOf(ui.tab, ui.cards)); } catch (x) { /* file:// */ } return; }
     if (overlayOpen()) { ui.ovHist = false; const box = document.querySelector('.confirm-back:not(#over)'); if (box) box.remove(); const s = $('#sheet'); if (s) s.remove(); return; }
-    const st = e.state || {};
+    const st = e.state || { cards: !location.hash };
     // Back from the online screen goes to the setup screen it came from
     if (ui.tab === 'play' && ui.online && !st.on && !(table && table.online)) {
       if (net.snap && net.snap.status === 'lobby') { try { history.pushState({ tab: 'play', on: 1 }, '', '#play'); } catch (x) { /* file:// */ } confirmBox('Leave this room?', 'Leave', leaveOnline); return; }
-      ui.online = false; if ((st.tab || 'play') === 'play') { renderPlay(); return; }
+      ui.online = false; if ((st.tab || 'play') === 'play') { ui.cards = !!st.cards; renderPlay(); return; }
     }
-    showTab(st.tab || (location.hash.slice(1) || 'play'), false); });
+    showTab(st.tab || (location.hash.slice(1) || 'play'), false, st.cards); });
 
   // help bubbles
   document.addEventListener('click', e => {
@@ -486,13 +492,43 @@
 
   // ================================================================== PLAY
   const vPlay = $('#v-play');
-  function renderPlay() { logSync(); if (table) renderGame(); else if (ui.online) renderOnline(); else renderSetup(); }
+  function renderPlay() { logSync(); if (ui.cards) renderCards(); else if (table) renderGame(); else if (ui.online) renderOnline(); else renderSetup(); }
+
+  // ---- the first screen: a picture card per game version (js/start.js, the look shared with other games; pictures js/start-art.js)
+  const VER_SUB = { base: 'Grow and feed species', flight: 'Avian species, a sea cliff', climate: 'Heat, cold and events' };
+  const verName = k => (VERSIONS.find(e => e[0] === k) || VERSIONS[0])[1];
+  // the game you left: how far it is, and the line under Continue
+  const farText = s => (s.over ? 'Game over' : 'Round ' + s.round);
+  const contText = g => (g.tut ? 'Guided first game' : g.daily ? 'Daily game' : verName(verOf(g.state))) + ' · ' + farText(g.state) + (!g.state.over && E.toAct(g.state).indexOf(ME) >= 0 ? ' · Your turn' : '');
+  const verOf = s => (s.exp && s.exp.v) || 'base';
+  function renderCards() {
+    clearTimeout(ui.botTimer); // the computers wait for Continue
+    if (!$('#start')) vPlay.innerHTML = '<div class="hero st-top"><a class="hub" href="../" aria-label="All games"><img src="icon.svg" alt=""></a><div class="grow"><h1>Evolution Lab</h1></div></div><div class="st" id="start"></div>';
+    const g = table && store.game;
+    window.START.show($('#start'), {
+      cards: VERSIONS.filter(([k]) => k !== 'climate' || CL).map(([k, name]) => ({ id: k, name, sub: VER_SUB[k], art: window.EvoStartArt(k), now: g && verOf(g.state) === k ? farText(g.state) : '', rules: !!(COACH && TU) })),
+      cont: g ? contText(g) : '',
+      links: [['online', 'Play online']].concat(PF() ? [['daily', dailyDone() ? 'Daily ✓' : 'Daily game'], ['stats', 'My stats']] : []),
+      pick: k => freshStart(() => { store.settings.exp.v = k; save(); showTab('play', true); }),
+      go: () => showTab('play', true),
+      rules: k => openRules(k === 'base' ? undefined : k),
+      link: k => { if (k === 'online') freshStart(() => onlineBtn('open')); else goBtn(k); },
+    });
+  }
+  // the game on the table goes away: a loss once you've made a move
+  function dropGame() { abandon(); if (tour && tour.current() >= 0) tour.stop(); clearTimeout(ui.botTimer); ui.gen++; store.game = null; table = null; resetSel(); save(); }
+  // something new from the first screen: the game you left can't be kept beside it, so it asks first (as the menu's New game does)
+  function freshStart(then) {
+    const go = () => { dropGame(); then(); };
+    if (!table) then(); else if (store.game.state.over) go();
+    else askLeave('g', 'Start a new game?' + (leaving() ? ' This game counts as a loss.' : ''), 'New game', go);
+  }
 
   function renderSetup() {
     const st = store.settings;
     const sample = [EvoCards.ALL.findIndex(c => c.trait === 'Carnivore'), EvoCards.ALL.findIndex(c => c.trait === 'Long Neck'), EvoCards.ALL.findIndex(c => c.trait === 'Hard Shell')];
     vPlay.innerHTML = '<div class="setup home">' +
-      '<div class="hero"><a class="hub" href="../" aria-label="All games"><img src="icon.svg" alt=""></a><div class="grow"><h1>Evolution Lab</h1><p>Grow species, feed them, out-evolve the table.</p></div>' + (COACH && TU ? '<button class="btn small" data-go="rules">Rules</button>' : '') + '</div>' +
+      '<div class="hero">' + window.START.back('All versions') + '<a class="hub" href="../" aria-label="All games"><img src="icon.svg" alt=""></a><div class="grow"><h1>Evolution Lab</h1><p>Grow species, feed them, out-evolve the table.</p></div>' + (COACH && TU ? '<button class="btn small" data-go="rules">Rules</button>' : '') + '</div>' +
       '<div class="art-strip">' + sample.filter(i => i >= 0).map((id, k) => cardFace(id, { cls: 'deal', delay: k * 90 })).join('') + '</div>' +
       '<div class="panel p-comp"><span class="label">Computers</span>' +
       '<div class="seg" data-set="opps">' + [1, 2, 3, 4, 5].map(n => '<button aria-pressed="' + (st.opps === n) + '" data-v="' + n + '">' + n + '</button>').join('') + '</div>' +
@@ -547,7 +583,7 @@
   function offerTutorial() {
     if (!COACH || !tour || table || ui.online || ui.tab !== 'play' || store.last || tour.seen() || COACH.offered(TUT_ID)) return;
     if (PF() && window.Profile.stats().games) return;
-    COACH.offer({ id: TUT_ID, title: 'New to Evolution?', text: 'Play a guided first round against one computer, one step at a time.', yes: 'Teach me', no: 'No thanks', onYes: startTutorial, place: 'auto', avoid: ['[data-go="start"]'] });
+    COACH.offer({ id: TUT_ID, title: 'New to Evolution?', text: 'Play a guided first round against one computer, one step at a time.', yes: 'Teach me', no: 'No thanks', onYes: startTutorial, place: 'auto', avoid: ['[data-go="start"]', '.st-tx'] });
   }
   function strengthNote() {
     const S = window.EvoStrength;
@@ -591,6 +627,8 @@
 
   vPlay.addEventListener('click', e => {
     const t = e.target;
+    if (ui.cards || t.closest('#start') || !t.isConnected) return; // the first screen has its own taps
+    if (t.closest('.st-back')) { showTab('play', true, true); return; }
     const seg = t.closest('[data-set] button');
     if (seg) {
       const k = seg.parentElement.dataset.set; const v = seg.dataset.v;
@@ -649,7 +687,7 @@
     table = new LocalTable(store.game);
     resetSel(); ui.prevLog = 0; ui.hideOver = false; ui.fxFresh = true; ui.rec = null;
     save();
-    if (ui.tab !== 'play') showTab('play', true); else renderPlay();
+    if (ui.tab !== 'play' || ui.cards) showTab('play', true); else renderPlay();
   }
   function startTutorial() {
     if (!tour || !TU) return;
@@ -749,7 +787,7 @@
       ui.finaleUntil = Date.now() + ms;
       setTimeout(() => {
         ui.finaleUntil = 0;
-        if (table !== tb || ui.tab !== 'play') return;
+        if (table !== tb || ui.tab !== 'play' || ui.cards) return;
         renderPlay();
         if (ui.finaleFx && FXL && GFX) GFX.perform(ui.finaleFx, FXL, fxEnv);
         ui.finaleFx = null;
@@ -1753,7 +1791,7 @@
       if (b.dataset.m === 'rules') openRules();
       if (b.dataset.m === 'new') askLeave('g', 'Start a new game?' + loss, 'New game', () => startLocal());
       if (b.dataset.m === 'leave') askLeave('online', 'Leave the online room?', 'Leave', leaveOnline);
-      if (b.dataset.m === 'quit') askLeave('g', 'End this game?' + loss, 'End', () => { abandon(); if (tour && tour.current() >= 0) tour.stop(); clearTimeout(ui.botTimer); ui.gen++; store.game = null; table = null; save(); renderPlay(); });
+      if (b.dataset.m === 'quit') askLeave('g', 'End this game?' + loss, 'End', () => { dropGame(); renderPlay(); });
     });
   }
   function rulesSheet() {
@@ -2096,7 +2134,7 @@
         myTurn: () => { const x = isLocal() && store.game && store.game.tut ? curView() : null; return !!x && x.toAct.indexOf(ME) >= 0; },
         draft: () => ui.draft, sel: () => ui.sel, mode: () => ui.mode,
       }),
-      pauseIf: () => ui.tab !== 'play' || !isLocal() || !(store.game && store.game.tut) || overlayOpen() || !!(window.Profile && window.Profile.isOpen()),
+      pauseIf: () => ui.tab !== 'play' || ui.cards || !isLocal() || !(store.game && store.game.tut) || overlayOpen() || !!(window.Profile && window.Profile.isOpen()),
     });
   }
   // a new version reloads by itself only at a quiet moment (home-screen app, shared _pwa kit)
@@ -2105,15 +2143,23 @@
     if (overlayOpen() || (COACH && COACH.rulesOpen()) || (window.Profile && window.Profile.isOpen())) return false;
     const a = document.activeElement;
     if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return false;
+    if (ui.cards) return true;
     if (tour && store.game && store.game.tut && tour.current() >= 0) return false;
     return !table || !!(store.game && store.game.state.over) || ui.tab !== 'play';
   };
   const startTab = (location.hash || '').slice(1);
-  try { history.replaceState({ tab: 'play' }, '', location.pathname + location.search); } catch (e) { /* file:// */ }
-  if (['lab', 'study', 'settings'].includes(startTab)) showTab(startTab, true); else showTab('play', false);
+  // opening the site shows the versions, with Continue for the game you left; #play and an online room go straight in
+  const maps = startTab !== 'play' && !store.online;
+  try { history.replaceState(maps ? { tab: 'play', cards: 1 } : { tab: 'play' }, '', urlOf('play', maps)); } catch (e) { /* file:// */ }
+  if (['lab', 'study', 'settings'].includes(startTab)) showTab(startTab, true); else showTab('play', false, maps);
   if (store.online) {
     ui.online = true;
-    loadOnline().then(room => room.resume()).then(ok => { if (!ok) { store.online = false; ui.online = false; save(); } renderPlay(); }).catch(() => { store.online = false; ui.online = false; save(); renderPlay(); });
+    // the room is gone: what the site opens with otherwise
+    const gone = () => {
+      store.online = false; ui.online = false; save();
+      if (startTab !== 'play' && ui.tab === 'play') { showTab('play', false, true); try { history.replaceState({ tab: 'play', cards: 1 }, '', urlOf('play', true)); } catch (e) { /* file:// */ } } else renderPlay();
+    };
+    loadOnline().then(room => room.resume()).then(ok => { if (ok) renderPlay(); else gone(); }).catch(gone);
   }
   if (tour && store.game && store.game.tut && !store.game.state.over) tour.resume(); // carry on after a reload
   else offerTutorial();

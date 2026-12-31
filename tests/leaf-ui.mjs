@@ -59,7 +59,7 @@ async function open(store, w, h) {
   const errs = [];
   page.on('pageerror', e => errs.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !/access control checks/.test(m.text())) errs.push(m.text()); });
-  await page.goto(BASE, { waitUntil: 'networkidle' });
+  await page.goto(BASE + '#play', { waitUntil: 'networkidle' });
   await page.waitForTimeout(800);
   return { ctx, page, errs };
 }

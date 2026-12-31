@@ -117,6 +117,7 @@ try {
   // ---- Undo vs the computer: a normal (fluid) game, a food card at the watering hole + Done, Undo puts it back
   await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('evolution:v1')); s.game = null; localStorage.setItem('evolution:v1', JSON.stringify(s)); });
   await page.goto(BASE + '&r=1');
+  await page.click('[data-st-card="base"]');
   await page.waitForSelector('[data-go="start"]');
   await page.click('[data-go="start"]');
   await page.waitForSelector('#hand .tc');
