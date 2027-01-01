@@ -1,5 +1,7 @@
 # Evolution Lab: session log
 
+## 2027-01-01: shared kits e980ca45 / 2.5.2 / 1.0.4 (builder rollout-A): copied in, three small changes around joining, leaving and reloading a room; see progress.md.
+
 ## 2026-11-28: fit pass round 3 (builder agent, from group manager B)
 - Asked: the r2 393 hand showed names cut from the left ("nbush", "nivore", "lorns"); make every held card's name fully readable at >= 10 px, test it.
 - Built (9ad0a9b, live): `handNames()` — overlapped hand: name top-right inside the visible strip, font sized to fit its widest piece; laptop narrow column: two rows side by side; more soft hyphens in SOFT. app v23, pwa 24.

@@ -206,10 +206,12 @@
     this.room.act(action).then(r => { if (!r.ok) { unbusy(); sfx('error'); toast(r.message); renderPlay(); } });
     return true;
   };
-  const net = { room: null, snap: null, busy: false, sentV: null, timer: null, savedLast: false, connecting: false };
+  const net = { room: null, snap: null, busy: false, sentV: null, timer: null, savedLast: false, connecting: false, joining: false };
+  const kitRoom = () => { try { return !!localStorage.getItem('online.evolution'); } catch (e) { return false; } };
+  if (kitRoom()) store.online = true;   // a reload without internet dropped our own mark, but the kit kept the room: try it again
   function loadOnline() {
     if (net.room) return Promise.resolve(net.room);
-    return import(new URL('js/online.js?v=b68202f2', location.href).href).then(mod => {
+    return import(new URL('js/online.js?v=e980ca45', location.href).href).then(mod => {
       if (net.room) return net.room;
       net.room = mod.createOnline({ game: EvoOnlineGame.game, gameId: 'evolution', botDelayMs: 700 });
       // "Find players" (shared online.js): lists waiting rooms; a tap types the code and presses Join.
@@ -244,7 +246,7 @@
     const r = net.room;
     if (PF()) window.Profile.abandon('online');
     store.online = false; ui.online = false; save();
-    backToLocal(); resetSel();
+    net.snap = null; backToLocal(); resetSel();
     if (r) r.leave().catch(() => {});
     renderPlay();
   }
@@ -253,6 +255,7 @@
     if (k === 'back') {
       if (net.snap && net.snap.status === 'lobby') { confirmBox('Leave this room?', 'Leave', leaveOnline); return; }
       if (history.state && history.state.on) { history.back(); return; } // the same as the phone's Back
+      if (net.joining) { leaveOnline(); return; }   // still asking the host: stop asking
       ui.online = false; renderPlay(); return;
     }
     if (k === 'start') {
@@ -278,10 +281,10 @@
       if (k === 'create') {
         const seats = ['human'].concat(new Array(store.settings.opps).fill('empty'));
         r = await room.createRoom({ name, seats, options: { level: store.settings.level, quick: store.settings.quick, exp: playExp(store.settings.exp) } });
-      } else r = await room.joinRoom(code, name);
+      } else { net.joining = true; r = await room.joinRoom(code, name); }
     } catch (e) { r = { ok: false, message: 'Online play couldn’t load. Check your internet.' }; }
-    net.connecting = false;
-    if (r.ok) { store.online = true; save(); } else toast(r.message);
+    net.connecting = net.joining = false;
+    if (r.ok) { store.online = true; save(); } else if (!r.left) toast(r.message);   // left = went away before the host answered
     renderPlay();
   }
 
@@ -462,6 +465,7 @@
     // Back from the online screen goes to the setup screen it came from
     if (ui.tab === 'play' && ui.online && !st.on && !(table && table.online)) {
       if (net.snap && net.snap.status === 'lobby') { try { history.pushState({ tab: 'play', on: 1 }, '', '#play'); } catch (x) { /* file:// */ } confirmBox('Leave this room?', 'Leave', leaveOnline); return; }
+      if (net.joining) leaveOnline();
       ui.online = false; if ((st.tab || 'play') === 'play') { ui.cards = !!st.cards; renderPlay(); return; }
     }
     showTab(st.tab || (location.hash.slice(1) || 'play'), false, st.cards); });
@@ -2159,7 +2163,7 @@
       store.online = false; ui.online = false; save();
       if (startTab !== 'play' && ui.tab === 'play') { showTab('play', false, true); try { history.replaceState({ tab: 'play', cards: 1 }, '', urlOf('play', true)); } catch (e) { /* file:// */ } } else renderPlay();
     };
-    loadOnline().then(room => room.resume()).then(ok => { if (ok) renderPlay(); else gone(); }).catch(gone);
+    loadOnline().then(room => room.resume()).then(ok => { if (ok) { save(); renderPlay(); } else gone(); }).catch(gone);
   }
   if (tour && store.game && store.game.tut && !store.game.state.over) tour.resume(); // carry on after a reload
   else offerTutorial();
